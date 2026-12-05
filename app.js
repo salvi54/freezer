@@ -343,6 +343,7 @@ async function startScanner() {
     try {
         videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
         video.srcObject = videoStream;
+		await video.play();
 
         const tracks = videoStream.getVideoTracks();
         if (tracks.length > 0 && tracks[0].getCapabilities) {
