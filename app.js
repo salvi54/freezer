@@ -390,3 +390,23 @@ async function startScanner() {
         }
     } catch (err) {
         msg.style.color = "#ff6b6b";
+        msg.textContent = "Fotocamera non disponibile: " + err.message;
+    }
+}
+
+function onQrDetected(raw) {
+    if (navigator.vibrate) navigator.vibrate(100);
+    currentCode = raw.trim().toUpperCase();
+    openActionView(currentCode);
+}
+
+function stopScanner() {
+    if (scanInterval) { clearInterval(scanInterval); scanInterval = null; }
+    if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.onload = () => {
+    refreshSelectors();
+    startScanner();
+};

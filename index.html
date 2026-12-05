@@ -175,7 +175,14 @@
     <button id="tab-settings" onclick="switchTab('settings')">⚙️ Impostazioni</button>
 </nav>
 
-<script src="jsQR.js"></script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
+<script>
+    if (!('BarcodeDetector' in window)) {
+        const s = document.createElement('script');
+        s.src = 'jsQR.js';
+        document.body.appendChild(s);
+    }
+</script>
+
 </body>
 </html>
