@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Freezer & Dispensa</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="icon.png">
+    <meta name="theme-color" content="#1f1f1f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { margin: 0; background: #121212; color: #f0f0f0; padding-bottom: 70px; }
+        header { background: #1f1f1f; padding: 14px; text-align: center; font-weight: bold; font-size: 18px; border-bottom: 1px solid #333; position: sticky; top: 0; z-index: 10; }
+        .view { display: none; padding: 15px; max-width: 600px; margin: 0 auto; }
+        .view.active { display: block; }
+
+        .scanner-box { position: relative; width: 100%; border-radius: 12px; overflow: hidden; background: #000; }
+        #qr-video { width: 100%; display: block; }
+        .reticle {
+            position: absolute; top: 50%; left: 50%; width: 160px; height: 160px;
+            transform: translate(-50%, -50%);
+            border: 3px solid #4dabf7; border-radius: 12px;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+            pointer-events: none;
+        }
+        .scan-status { text-align: center; margin: 12px 0; color: #aaa; font-size: 14px; }
+        .manual-box { display: flex; gap: 8px; margin-top: 12px; }
+        .manual-box input { margin: 0; flex: 1; text-transform: uppercase; }
+        .manual-box button { width: auto; margin: 0; padding: 0 16px; }
+
+        .card { background: #1e1e1e; border-radius: 10px; padding: 14px; margin-bottom: 12px; border-left: 5px solid #28a745; }
+        .card.exp-soon { border-left-color: #ffc107; }
+        .card.exp-over { border-left-color: #dc3545; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 16px; margin-bottom: 6px; }
+        .badge { background: #333; padding: 3px 8px; border-radius: 6px; font-family: monospace; font-size: 13px; color: #4dabf7; }
+        .meta { font-size: 13px; color: #bbb; line-height: 1.45; }
+        .note-tag { display: inline-block; margin-top: 6px; background: #2c2c2c; color: #ffd43b; padding: 3px 8px; border-radius: 5px; font-size: 12px; }
+
+        label { font-size: 13px; color: #bbb; font-weight: bold; display: block; }
+        input, select { width: 100%; padding: 11px; margin: 6px 0 14px 0; border-radius: 8px; border: 1px solid #444; background: #2a2a2a; color: white; font-size: 16px; }
+        .btn { width: 100%; padding: 13px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 10px; display: block; text-align: center; text-decoration: none; }
+        .btn-primary { background: #007bff; color: white; }
+        .btn-success { background: #198754; color: white; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-secondary { background: #3a3a3a; color: white; }
+        .btn-sm { padding: 6px 10px; font-size: 12px; width: auto; margin: 0; border-radius: 6px; }
+
+        .settings-section { background: #1e1e1e; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+        .settings-section h3 { margin: 0 0 10px 0; font-size: 15px; color: #4dabf7; }
+        .list-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #2c2c2c; font-size: 14px; }
+        .list-row:last-child { border-bottom: none; }
+        .inline-add { display: flex; gap: 6px; margin-top: 10px; }
+        .inline-add input { margin: 0; padding: 8px; font-size: 14px; }
+
+        nav { position: fixed; bottom: 0; width: 100%; height: 60px; background: #1f1f1f; display: flex; border-top: 1px solid #333; z-index: 10; }
+        nav button { flex: 1; background: none; border: none; color: #888; font-size: 12px; font-weight: bold; cursor: pointer; }
+        nav button.active { color: #4dabf7; border-top: 2px solid #4dabf7; }
+    </style>
+</head>
+<body>
+
+<header id="page-title">Scansiona Etichetta</header>
+
+<!-- 1. SCANNER -->
+<div id="view-scan" class="view active">
+    <div class="scanner-box">
+        <video id="qr-video" autoplay playsinline muted></video>
+        <div class="reticle"></div>
+    </div>
+    <p class="scan-status" id="scan-msg">Inquadra il QR dentro il riquadro azzurro</p>
+    <div class="manual-box">
+        <input type="text" id="manual-code" placeholder="Oppure digita codice (es. FZ-001)">
+        <button class="btn btn-primary" onclick="openManualCode()">Vai</button>
+    </div>
+</div>
+
+<!-- 2. AZIONE SU ETICHETTA -->
+<div id="view-action" class="view">
+    <div class="card" id="act-card">
+        <div class="card-header">
+            <span id="act-title">Nuovo Prodotto</span>
+            <span class="badge" id="act-code">FZ-001</span>
+        </div>
+        <div class="meta" id="act-subtitle">Etichetta libera</div>
+        <div id="act-note-box"></div>
+    </div>
+
+    <div id="form-load">
+        <label>Cosa stai conservando?</label>
+        <input type="text" id="inp-name" list="suggerimenti-list" placeholder="Es. Tortellini, Ragù, Pasta...">
+        <datalist id="suggerimenti-list"></datalist>
+
+        <label>Categoria</label>
+        <select id="inp-cat" onchange="updateDefaultExpiry()"></select>
+
+        <label>Posizione</label>
+        <select id="inp-loc"></select>
+
+        <label>Data di scadenza</label>
+        <input type="date" id="inp-exp">
+
+        <label>Quantità / Porzioni</label>
+        <input type="number" id="inp-qty" value="1" min="1">
+
+        <label>Note (opzionale)</label>
+        <input type="text" id="inp-note" placeholder="Es. Già porzionato...">
+
+        <button class="btn btn-primary" onclick="saveItem()">Salva nell'Inventario</button>
+    </div>
+
+    <div id="form-unload" style="display:none;">
+        <button class="btn btn-primary" onclick="consumeItem('consume_one')">Preleva 1 unità</button>
+        <button class="btn btn-danger" onclick="consumeItem('consume_all')">Consuma tutto (Libera QR)</button>
+    </div>
+
+    <button class="btn btn-secondary" onclick="switchTab('scan')">Annulla / Torna allo Scanner</button>
+</div>
+
+<!-- 3. INVENTARIO -->
+<div id="view-list" class="view">
+    <input type="search" id="filter-search" oninput="renderList()" placeholder="🔍 Cerca prodotto o codice..." style="margin-top:0; margin-bottom:8px;">
+    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+        <select id="filter-cat" onchange="renderList()" style="flex: 1; margin: 0;">
+            <option value="ALL">Tutte le categorie</option>
+        </select>
+        <select id="filter-loc" onchange="renderList()" style="flex: 1; margin: 0;">
+            <option value="ALL">Tutte le posizioni</option>
+        </select>
+    </div>
+    <div id="inventory-container"></div>
+</div>
+
+<!-- 4. IMPOSTAZIONI & STAMPA -->
+<div id="view-settings" class="view">
+    <div class="settings-section">
+        <h3>🖨️ Stampa Etichette QR</h3>
+        <p class="meta" style="margin-bottom:10px;">Genera fogli A4 personalizzati su qualsiasi formato di etichette adesive.</p>
+        <a href="labels.html" class="btn btn-success">Apri Generatore Etichette A4</a>
+    </div>
+
+    <div class="settings-section">
+        <h3>📍 Posizioni (Freezer / Dispensa)</h3>
+        <div id="settings-locs"></div>
+        <div class="inline-add">
+            <input type="text" id="new-loc-name" placeholder="Nuova posizione (es. Cantina)">
+            <button class="btn btn-primary btn-sm" onclick="addLocation()">+ Aggiungi</button>
+        </div>
+    </div>
+
+    <div class="settings-section">
+        <h3>🏷️ Categorie & Giorni Scadenza</h3>
+        <div id="settings-cats"></div>
+        <div class="inline-add">
+            <input type="text" id="new-cat-name" placeholder="Nome (es. Gelati)" style="flex:2;">
+            <input type="number" id="new-cat-days" placeholder="Giorni" value="90" min="1" style="flex:1;">
+            <button class="btn btn-primary btn-sm" onclick="addCategory()">+ Aggiungi</button>
+        </div>
+    </div>
+
+    <div class="settings-section">
+        <h3>💾 Backup Dati (Zero Cloud)</h3>
+        <p class="meta" style="margin-bottom:10px;">I dati risiedono solo su questo telefono. Esporta una copia per sicurezza o per trasferirli su un altro dispositivo.</p>
+        <button class="btn btn-secondary" onclick="exportBackup()">⬇️ Esporta Backup (.json)</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('import-file').click()">⬆️ Importa Backup (.json)</button>
+        <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importBackup(event)">
+    </div>
+</div>
+
+<nav>
+    <button id="tab-scan" class="active" onclick="switchTab('scan')">📷 Scansiona</button>
+    <button id="tab-list" onclick="switchTab('list')">❄️ Inventario</button>
+    <button id="tab-settings" onclick="switchTab('settings')">⚙️ Impostazioni</button>
+</nav>
+
+<script src="jsQR.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

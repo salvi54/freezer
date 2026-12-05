@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generatore Universale Etichette QR</title>
+    <script src="qrcode.min.js"></script>
+    <style>
+        @page { size: A4 portrait; margin: 0; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #e9ecef; color: #222; }
+
+        .panel {
+            background: #fff; padding: 14px; border-bottom: 1px solid #ccc;
+            max-width: 900px; margin: 0 auto; box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        .panel h2 { font-size: 16px; margin-bottom: 10px; color: #0d47a1; display: flex; justify-content: space-between; align-items: center; }
+        .grid-form {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 8px; margin-bottom: 10px;
+        }
+        .field label { display: block; font-size: 11px; font-weight: bold; color: #555; margin-bottom: 2px; }
+        .field input, .field select {
+            width: 100%; padding: 6px; border: 1px solid #bbb; border-radius: 5px; font-size: 13px;
+        }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; border-top: 1px solid #eee; padding-top: 10px; }
+        .btn { padding: 8px 14px; border: none; border-radius: 5px; font-size: 13px; font-weight: bold; cursor: pointer; color: #fff; }
+        .btn-blue { background: #0d6efd; }
+        .btn-green { background: #198754; }
+        .btn-gray { background: #6c757d; }
+        .btn-red { background: #dc3545; }
+        .info-bar { font-size: 12px; color: #555; margin-top: 6px; }
+
+        /* Foglio A4 */
+        .sheet-wrap { overflow-x: auto; padding: 15px 0; }
+        .sheet {
+            width: 210mm; height: 297mm; background: #fff; margin: 0 auto;
+            display: grid; box-shadow: 0 0 12px rgba(0,0,0,0.18);
+            overflow: hidden;
+        }
+        .label-cell {
+            display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+            overflow: hidden; outline: 1px dotted #ccc;
+            font-family: monospace, sans-serif;
+        }
+        .qr-box { display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .qr-box img, .qr-box canvas { width: var(--qr-size, 15.5mm) !important; height: var(--qr-size, 15.5mm) !important; display: block !important; }
+
+        .code-text { font-weight: bold; color: #000; line-height: 1.1; word-break: break-all; }
+
+        @media print {
+            body { background: none; }
+            .panel { display: none !important; }
+            .sheet-wrap { padding: 0; overflow: visible; }
+            .sheet { margin: 0; box-shadow: none; }
+            .label-cell { outline: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="panel">
+    <h2>
+        <span>🖨️ Generatore Universale Etichette QR (A4)</span>
+        <a href="index.html" style="font-size:12px; text-decoration:none; color:#0d6efd;">← Torna all'App</a>
+    </h2>
+
+    <div class="grid-form">
+        <div class="field">
+            <label>Preset salvati</label>
+            <select id="preset-select" onchange="loadPreset()"></select>
+        </div>
+        <div class="field">
+            <label>Larghezza etichetta (mm)</label>
+            <input type="number" step="0.1" id="w" value="35">
+        </div>
+        <div class="field">
+            <label>Altezza etichetta (mm)</label>
+            <input type="number" step="0.1" id="h" value="18">
+        </div>
+        <div class="field">
+            <label>Margine superiore (mm)</label>
+            <input type="number" step="0.1" id="mt" value="4.5">
+        </div>
+        <div class="field">
+            <label>Margine sinistro (mm)</label>
+            <input type="number" step="0.1" id="ml" value="0">
+        </div>
+        <div class="field">
+            <label>Spazio colonne (mm)</label>
+            <input type="number" step="0.1" id="gx" value="0">
+        </div>
+        <div class="field">
+            <label>Spazio righe (mm)</label>
+            <input type="number" step="0.1" id="gy" value="0">
+        </div>
+        <div class="field">
+            <label>Prefisso</label>
+            <input type="text" id="prefix" value="FZ-">
+        </div>
+        <div class="field">
+            <label>Da numero</label>
+            <input type="number" id="start" value="1" min="1">
+        </div>
+        <div class="field">
+            <label>A numero (0 = 1 foglio)</label>
+            <input type="number" id="end" value="0" min="0">
+        </div>
+        <div class="field">
+            <label>Cifre minime</label>
+            <input type="number" id="pad" value="3" min="1" max="6">
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-blue" onclick="renderSheet()">Aggiorna Anteprima</button>
+            <button class="btn btn-green" onclick="window.print()">🖨️ Stampa / Salva PDF</button>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-gray" onclick="saveCurrentPreset()">💾 Salva Preset</button>
+            <button class="btn btn-red" onclick="deleteCurrentPreset()">Elimina</button>
+        </div>
+    </div>
+    <div class="info-bar" id="layout-info"></div>
+</div>
+
+<div class="sheet-wrap">
+    <div class="sheet" id="sheet"></div>
+</div>
+<script>
+    const DEFAULT_PRESETS = {
+        "96 Etichette (35x18 mm)": { w: 35, h: 18, mt: 4.5, ml: 0, gx: 0, gy: 0 },
+        "65 Etichette (38.1x21.2 mm)": { w: 38.1, h: 21.2, mt: 10.7, ml: 4.7, gx: 2.5, gy: 0 },
+        "40 Etichette (52.5x29.7 mm)": { w: 52.5, h: 29.7, mt: 0, ml: 0, gx: 0, gy: 0 },
+        "24 Etichette (70x37 mm)": { w: 70, h: 37, mt: 0, ml: 0, gx: 0, gy: 0 }
+    };
+
+    function getPresets() {
+        const saved = JSON.parse(localStorage.getItem('qr_label_presets_v1') || 'null');
+        return saved || { ...DEFAULT_PRESETS };
+    }
+
+    function populatePresets(selectName) {
+        const presets = getPresets();
+        const sel = document.getElementById('preset-select');
+        sel.innerHTML = '';
+        Object.keys(presets).forEach(name => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            sel.appendChild(opt);
+        });
+        if (selectName && presets[selectName]) sel.value = selectName;
+    }
+
+    function loadPreset() {
+        const name = document.getElementById('preset-select').value;
+        const p = getPresets()[name];
+        if (!p) return;
+        document.getElementById('w').value = p.w;
+        document.getElementById('h').value = p.h;
+        document.getElementById('mt').value = p.mt;
+        document.getElementById('ml').value = p.ml;
+        document.getElementById('gx').value = p.gx;
+        document.getElementById('gy').value = p.gy;
+        renderSheet();
+    }
+
+    function saveCurrentPreset() {
+        const name = prompt("Nome del nuovo formato (es. 48 Etichette 45x21):", "Formato Personalizzato");
+        if (!name || !name.trim()) return;
+        const presets = getPresets();
+        presets[name.trim()] = {
+            w: parseFloat(document.getElementById('w').value) || 35,
+            h: parseFloat(document.getElementById('h').value) || 18,
+            mt: parseFloat(document.getElementById('mt').value) || 0,
+            ml: parseFloat(document.getElementById('ml').value) || 0,
+            gx: parseFloat(document.getElementById('gx').value) || 0,
+            gy: parseFloat(document.getElementById('gy').value) || 0
+        };
+        localStorage.setItem('qr_label_presets_v1', JSON.stringify(presets));
+        populatePresets(name.trim());
+    }
+
+    function deleteCurrentPreset() {
+        const name = document.getElementById('preset-select').value;
+        const presets = getPresets();
+        if (Object.keys(presets).length <= 1) return alert("Deve rimanere almeno un formato.");
+        if (!confirm(`Eliminare il formato "${name}"?`)) return;
+        delete presets[name];
+        localStorage.setItem('qr_label_presets_v1', JSON.stringify(presets));
+        populatePresets();
+        loadPreset();
+    }
+
+    function renderSheet() {
+        const w = parseFloat(document.getElementById('w').value) || 35;
+        const h = parseFloat(document.getElementById('h').value) || 18;
+        const mt = parseFloat(document.getElementById('mt').value) || 0;
+        const ml = parseFloat(document.getElementById('ml').value) || 0;
+        const gx = parseFloat(document.getElementById('gx').value) || 0;
+        const gy = parseFloat(document.getElementById('gy').value) || 0;
+
+        // Calcola quante colonne e righe entrano in un A4 (210 x 297 mm)
+        const cols = Math.max(1, Math.floor((210 - ml + gx + 0.01) / (w + gx)));
+        const rows = Math.max(1, Math.floor((297 - mt + gy + 0.01) / (h + gy)));
+        const perPage = cols * rows;
+
+        const prefix = document.getElementById('prefix').value;
+        const start = Math.max(1, parseInt(document.getElementById('start').value, 10) || 1);
+        let end = parseInt(document.getElementById('end').value, 10) || 0;
+        if (end < start) end = start + perPage - 1;
+        const pad = Math.max(1, parseInt(document.getElementById('pad').value, 10) || 3);
+
+        document.getElementById('layout-info').textContent =
+            `Layout calcolato: ${cols} colonne × ${rows} righe = ${perPage} etichette per foglio A4 (stampa da ${prefix}${String(start).padStart(pad,'0')} a ${prefix}${String(end).padStart(pad,'0')})`;
+
+        const sheet = document.getElementById('sheet');
+        sheet.innerHTML = '';
+        sheet.style.paddingTop = mt + 'mm';
+        sheet.style.paddingLeft = ml + 'mm';
+        sheet.style.gridTemplateColumns = `repeat(${cols}, ${w}mm)`;
+        sheet.style.gridTemplateRows = `repeat(${rows}, ${h}mm)`;
+        sheet.style.columnGap = gx + 'mm';
+        sheet.style.rowGap = gy + 'mm';
+        const qrSizeMm = Math.max(10, Math.min(h - 2.5, w * 0.55));
+        sheet.style.setProperty('--qr-size', qrSizeMm + 'mm');
+
+
+        // Dimensione QR proporzionata all'altezza (lascia 2.5mm di respiro)
+
+        const fontSizePt = Math.max(7, Math.min(12, h * 0.52));
+
+        const count = Math.min(perPage, end - start + 1);
+        for (let idx = 0; idx < count; idx++) {
+            const num = start + idx;
+            const code = prefix + String(num).padStart(pad, '0');
+
+            const cell = document.createElement('div');
+            cell.className = 'label-cell';
+            cell.style.width = w + 'mm';
+            cell.style.height = h + 'mm';
+            cell.style.paddingLeft = Math.max(1, (h - qrSizeMm) / 2) + 'mm';
+
+            const qrBox = document.createElement('div');
+            qrBox.className = 'qr-box';
+
+            const txt = document.createElement('div');
+            txt.className = 'code-text';
+            txt.textContent = code;
+            txt.style.fontSize = fontSizePt + 'pt';
+            txt.style.marginLeft = Math.max(1.2, w * 0.04) + 'mm';
+
+            cell.appendChild(qrBox);
+            cell.appendChild(txt);
+            sheet.appendChild(cell);
+
+            new QRCode(qrBox, {
+                text: code,
+                width: 140,
+                height: 140,
+                correctLevel: QRCode.CorrectLevel.H
+            });
+
+        }
+    }
+
+    window.onload = () => {
+        populatePresets();
+        loadPreset();
+    };
+</script>
+</body>
+</html>
