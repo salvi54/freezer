@@ -18,7 +18,9 @@ const DEFAULT_DB = {
     items: []
 };
 
-let db = loadDB();
+let db = null;
+db = loadDB();
+
 let videoStream = null, scanInterval = null, currentCode = null, currentItemId = null;
 
 function loadDB() {
