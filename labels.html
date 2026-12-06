@@ -39,14 +39,20 @@
             overflow: hidden;
         }
         .label-cell {
-            display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+            display: flex; flex-direction: row; align-items: center; justify-content: center;
+            gap: 1.5mm; padding: 2.5mm;
             overflow: hidden; outline: 1px dotted #ccc;
             font-family: monospace, sans-serif;
         }
         .qr-box { display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-        .qr-box img, .qr-box canvas { width: var(--qr-size, 15.5mm) !important; height: var(--qr-size, 15.5mm) !important; display: block !important; }
+        .qr-box img, .qr-box canvas { width: var(--qr-size, 13mm) !important; height: var(--qr-size, 13mm) !important; display: block !important; }
 
-        .code-text { font-weight: bold; color: #000; line-height: 1.1; word-break: break-all; }
+        .code-text {
+            font-weight: 900; color: #000; line-height: 1;
+            writing-mode: vertical-rl; transform: rotate(180deg);
+            white-space: nowrap; letter-spacing: -0.3px;
+        }
+
 
         @media print {
             body { background: none; }
@@ -224,13 +230,13 @@
         sheet.style.gridTemplateRows = `repeat(${rows}, ${h}mm)`;
         sheet.style.columnGap = gx + 'mm';
         sheet.style.rowGap = gy + 'mm';
-        const qrSizeMm = Math.max(10, Math.min(h - 2.5, w * 0.55));
+        const qrSizeMm = Math.max(8, Math.min(h - 5, (w - 5) * 0.65));
         sheet.style.setProperty('--qr-size', qrSizeMm + 'mm');
 
 
         // Dimensione QR proporzionata all'altezza (lascia 2.5mm di respiro)
 
-        const fontSizePt = Math.max(7, Math.min(12, h * 0.52));
+        const fontSizePt = Math.max(6.5, Math.min(12, qrSizeMm * 0.72));
 
         const count = Math.min(perPage, end - start + 1);
         for (let idx = 0; idx < count; idx++) {
@@ -241,7 +247,7 @@
             cell.className = 'label-cell';
             cell.style.width = w + 'mm';
             cell.style.height = h + 'mm';
-            cell.style.paddingLeft = Math.max(1, (h - qrSizeMm) / 2) + 'mm';
+
 
             const qrBox = document.createElement('div');
             qrBox.className = 'qr-box';
@@ -250,7 +256,9 @@
             txt.className = 'code-text';
             txt.textContent = code;
             txt.style.fontSize = fontSizePt + 'pt';
-            txt.style.marginLeft = Math.max(1.2, w * 0.04) + 'mm';
+            txt.style.writingMode = 'vertical-rl';
+            txt.style.transform = 'rotate(180deg)';
+
 
             cell.appendChild(qrBox);
             cell.appendChild(txt);
