@@ -1,4 +1,4 @@
-const CACHE_NAME = 'freezer-standalone-v6';
+const CACHE_NAME = 'freezer-standalone-v7';
 const ASSETS = [5
   './',
   './index.html',
